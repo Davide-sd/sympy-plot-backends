@@ -2,6 +2,12 @@
  Changelog
 ==========
 
+v4.2.1
+======
+
+Added support of sign, Heaviside, floor, ceiling, frac to ``plot_piecewise``.
+
+
 v4.2.0
 ======
 
