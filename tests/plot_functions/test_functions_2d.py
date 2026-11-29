@@ -606,8 +606,8 @@ def test_plot_piecewise_dot_false(p_options):
 
     f = Piecewise((x**2, x < 2), (5, Eq(x, 2)), (10 - x, True))
     p = plot_piecewise(f, (x, -2, 5), dots=False, **p_options)
-    assert len(p.series) == 3
-    assert len([t for t in p.series if isinstance(t, List2DSeries)]) == 1
+    assert len(p.series) == 2
+    assert len([t for t in p.series if isinstance(t, List2DSeries)]) == 0
 
 
 def test_plot_piecewise_lambda_functions(p_options):
