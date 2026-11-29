@@ -23,6 +23,30 @@ from spb.utils import (
 import warnings
 
 
+def _zero_length_as_point(_set):
+    # with a float range SymPy may keep an interval such as
+    # Interval(3, 3.0), which holds a single point
+    if isinstance(_set, Interval) and (_set.end - _set.start).is_zero:
+        if _set.left_open or _set.right_open:
+            return S.EmptySet
+        return FiniteSet(_set.start)
+    return _set
+
+
+def _dot_at(range_end, data_end, cond):
+    # whether to draw a dot at an end of a piece: always inside the plotting
+    # range, and at an end of the range only where the piece itself starts
+    # or ends (``cond`` is the set of the piece)
+    # NOTE: starting with SymPy 1.13, == means structural
+    # equality also for Float/Integer/Rational
+    if not range_end.equals(data_end):
+        return True
+    try:
+        return cond.boundary.contains(range_end) is S.true
+    except Exception:
+        return False
+
+
 def _process_piecewise(piecewise, _range, label, **kwargs):
     """
     Extract the pieces of an univariate Piecewise function and create the
@@ -54,7 +78,8 @@ def _process_piecewise(piecewise, _range, label, **kwargs):
     filled_series = []
     dots = kwargs.pop("dots", True)
 
-    def func(expr, _set, c, from_union=False):
+    def func(expr, _set, c, from_union=False, cond=S.EmptySet):
+        _set = _zero_length_as_point(_set)
         if isinstance(_set, Interval):
             start, end = _set.args[0], _set.args[1]
 
@@ -81,16 +106,14 @@ def _process_piecewise(piecewise, _range, label, **kwargs):
 
             if dots:
                 xx, yy = main_series.get_data()
-                # NOTE: starting with SymPy 1.13, == means structural
-                # equality also for Float/Integer/Rational
-                if not _range[1].equals(xx[0]):
+                if _dot_at(_range[1], xx[0], cond):
                     correct_list = series if _set.left_open else filled_series
                     correct_list.append(
                         List2DSeries(
                             [xx[0]], [yy[0]], is_scatter=True,
                             fill=not _set.left_open, **kwargs)
                     )
-                if not _range[2].equals(xx[-1]):
+                if _dot_at(_range[2], xx[-1], cond):
                     correct_list = series if _set.right_open else filled_series
                     correct_list.append(
                         List2DSeries(
@@ -108,7 +131,7 @@ def _process_piecewise(piecewise, _range, label, **kwargs):
                 c += 1
         elif isinstance(_set, Union):
             for _s in _set.args:
-                c = func(expr, _s, c, from_union=True)
+                c = func(expr, _s, c, from_union=True, cond=cond)
         elif isinstance(_set, EmptySet):
             # in this case, some pieces are outside of the provided range.
             # don't add any series, but increase the counter nonetheless so
@@ -131,7 +154,7 @@ def _process_piecewise(piecewise, _range, label, **kwargs):
     # for the label, attach the number of the piece
     count = 1
     for expr, cond in expr_cond:
-        count = func(expr, irange.intersection(cond), count)
+        count = func(expr, irange.intersection(cond), count, cond=cond)
 
     series += filled_series
     return series

@@ -657,16 +657,47 @@ def test_plot_piecewise_jump_functions(p_options):
 
     p = plot_piecewise(floor(x), (x, -1, 2), **p_options)
     assert _dots(p) == [
-        (0, -1, False), (0, 0, True), (1, 0, False), (1, 1, True),
-        (2, 1, False), (2, 2, True)]
+        (-1, -1, True), (0, -1, False), (0, 0, True), (1, 0, False),
+        (1, 1, True), (2, 1, False), (2, 2, True)]
 
     p = plot_piecewise(ceiling(x), (x, -1, 1), **p_options)
     assert _dots(p) == [(-1, -1, True), (-1, 0, False), (0, 0, True),
-                        (0, 1, False)]
+                        (0, 1, False), (1, 1, True)]
 
     p = plot_piecewise(frac(x), (x, 0, 2), **p_options)
-    assert _dots(p) == [(1, 0, True), (1, 1, False), (2, 0, True),
-                        (2, 1, False)]
+    assert _dots(p) == [(0, 0, True), (1, 0, True), (1, 1, False),
+                        (2, 0, True), (2, 1, False)]
+
+
+def test_plot_piecewise_dot_at_range_end(p_options):
+    # Verify that a dot is drawn at an end of the plotting range where a
+    # piece starts or ends, but not where the range only cuts a piece.
+
+    x = symbols("x")
+    floor_dots = [
+        (-2, -2, True), (-1, -2, False), (-1, -1, True), (0, -1, False),
+        (0, 0, True), (1, 0, False), (1, 1, True), (2, 1, False),
+        (2, 2, True), (3, 2, False), (3, 3, True)]
+    p = plot_piecewise(floor(x), (x, -2, 3), **p_options)
+    assert _dots(p) == floor_dots
+
+    # float limits give the same dots
+    p = plot_piecewise(floor(x), (x, -2.0, 3.0), **p_options)
+    assert _dots(p) == floor_dots
+
+    # the range cuts the piece [-3, -2) at -2.5: no dot there
+    p = plot_piecewise(floor(x), (x, -2.5, 3), **p_options)
+    assert _dots(p) == [(-2, -3, False)] + floor_dots
+
+    # both pieces continue past the ends of the range
+    f = Piecewise((x, x < 0), (x**2, True))
+    p = plot_piecewise(f, (x, -1, 1), **p_options)
+    assert _dots(p) == [(0, 0, False), (0, 0, True)]
+
+    # a piece that touches the range at a single float point
+    f = Piecewise((1, x < 3), (2, True))
+    p = plot_piecewise(f, (x, -2.0, 3.0), **p_options)
+    assert _dots(p) == [(3, 1, False), (3, 2, True)]
 
 
 def test_plot_piecewise_undefined_points(p_options):
