@@ -121,14 +121,15 @@ def _process_piecewise(piecewise, _range, label, **kwargs):
                             fill=not _set.right_open, **kwargs)
                     )
         elif isinstance(_set, FiniteSet):
-            loc, val = [], []
-            for _loc in _set.args:
-                loc.append(float(_loc))
-                val.append(float(expr.evalf(subs={_range[0]: _loc})))
-            filled_series.append(
-                List2DSeries(loc, val, is_scatter=True, fill=True, **kwargs))
-            if not from_union:
-                c += 1
+            if dots:
+                loc, val = [], []
+                for _loc in _set.args:
+                    loc.append(float(_loc))
+                    val.append(float(expr.evalf(subs={_range[0]: _loc})))
+                filled_series.append(
+                    List2DSeries(loc, val, is_scatter=True, fill=True, **kwargs))
+                if not from_union:
+                    c += 1
         elif isinstance(_set, Union):
             for _s in _set.args:
                 c = func(expr, _s, c, from_union=True, cond=cond)
@@ -225,12 +226,16 @@ def _removable_points(expr, _range, max_points=20):
                 c for c in _removable_points(e, _range, max_points)
                 if c in s)
         return sorted(points)
+
     den = together(expr).as_numer_denom()[1]
     if not den.has(x) or not den.is_polynomial(x):
         return []
+
+    # NOTE/TODO: solveset is prone to hanging
     zeros = solveset(den, x, Interval(a, b))
     if not isinstance(zeros, FiniteSet) or len(zeros) > max_points:
         return []
+
     points = []
     for c in sorted(zeros):
         sides = (["-"] if c > a else []) + (["+"] if c < b else [])
